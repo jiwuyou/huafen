@@ -8,6 +8,42 @@ import sys
 import os
 
 
+def load_env_file(env_path: str = ".env") -> None:
+    """从 .env 文件加载环境变量（不依赖 python-dotenv）。
+
+    - 仅在变量未设置时填充，避免覆盖现有环境。
+    - 支持简单的 KEY=VALUE 格式，忽略以 '#' 开头的注释与空行。
+    - 去除包裹在单引号/双引号的值。
+    """
+    try:
+        if not os.path.exists(env_path):
+            return
+        loaded = 0
+        with open(env_path, "r", encoding="utf-8") as f:
+            for line in f:
+                raw = line.strip()
+                if not raw or raw.startswith("#"):
+                    continue
+                if "=" not in raw:
+                    continue
+                key, value = raw.split("=", 1)
+                key = key.strip()
+                value = value.strip()
+                # 去掉首尾引号
+                if (value.startswith("\"") and value.endswith("\"")) or (
+                    value.startswith("'") and value.endswith("'")
+                ):
+                    value = value[1:-1]
+                # 仅在未设置时填充
+                if key and key not in os.environ:
+                    os.environ[key] = value
+                    loaded += 1
+        if loaded:
+            print(f"已从 .env 加载 {loaded} 个环境变量")
+    except Exception as e:
+        print(f"⚠️ 加载 .env 失败：{e}")
+
+
 def test_imports():
     """测试依赖包是否正确安装"""
     print("=" * 60)
@@ -145,6 +181,8 @@ def test_file_permissions():
 
 def main():
     """运行所有测试"""
+    # 优先加载 .env（不覆盖已有环境）
+    load_env_file()
     print("\n答题卡分割器 - 环境测试")
     print(f"Python 版本: {sys.version}\n")
     
