@@ -11,6 +11,24 @@
 
 ## 🚀 快速开始
 
+### 0. 激活虚拟环境（Windows）
+
+推荐使用仓库内置的虚拟环境（`.venv`）。在 PowerShell 中：
+
+```powershell
+# 进入项目根目录后执行
+ .\.venv\Scripts\Activate.ps1
+
+# （可选）退出虚拟环境
+ deactivate
+```
+
+如果使用 cmd：
+
+```cmd
+.\.venv\Scripts\activate.bat
+```
+
 ### 1. 安装依赖
 
 ```bash
@@ -45,7 +63,7 @@ python answer_sheet_splitter.py \
 # 可选：覆盖环境变量提供的配置
 # --api-key $env:QWEN_API_KEY --model $env:MODEL
 ```
-
+python answer_sheet_splitter.py exam.jpg --output ./output
 **参数说明**：
 - `image`：输入图片路径（支持 PNG/JPG）
 - `--output`：输出目录（默认 ./output）
@@ -64,6 +82,16 @@ output/
 ├── column_1.png              # 第二栏图像
 └── column_2.png              # 第三栏图像（如果有）
 ```
+
+### 5. 可视化文件（各阶段前后）
+
+处理完成后，输出目录会包含以下可视化图：
+- `stage0_original.png`：原始图像
+- `stage0_ocr_lines.png`：OCR 文本框/中心点与检测到的竖线叠加
+- `stage1_before_all_ocr.png`：全部 OCR 项（清洗前）
+- `stage1_after_question_numbers.png`：清洗后保留题号（绿）与删除项（红）
+- `stage2_columns_overlay.png`：竖线参考（紫）与最终栏边界（绿）
+- `stage3_overview.png`：按栏裁剪区域总览（半透明高亮）
 
 ## 📖 使用示例
 
