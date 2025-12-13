@@ -455,3 +455,27 @@ class OCRRunner:
             i = j
 
         return merged_lines
+
+
+class PaddleOCREngine:
+    def __init__(self, lang: str = 'ch'):
+        self._ocr = PaddleOCR(
+            lang=lang,
+            use_doc_orientation_classify=False,
+            use_doc_unwarping=False,
+            use_textline_orientation=False,
+        )
+
+    def ocr(self, img):
+        results = self._ocr.predict(img)
+        if not results:
+            return []
+        res_json = results[0].json
+        res = res_json.get("res", res_json)
+        rec_texts = res.get("rec_texts", [])
+        rec_scores = res.get("rec_scores", [])
+        rec_polys = res.get("rec_polys", [])
+        lines = []
+        for box, txt, score in zip(rec_polys, rec_texts, rec_scores):
+            lines.append([box, (str(txt), float(score) if score is not None else 0.0)])
+        return [lines]

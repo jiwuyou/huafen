@@ -63,15 +63,29 @@ class Visualizer:
     
     def get_corresponding_image(self, json_file: Path) -> Optional[Path]:
         """根据JSON文件找到对应的图片"""
-        # 从JSON文件名中提取基础名称
-        base_name = json_file.stem.split('_')[0]
-        
-        # 在images目录中查找
+        try:
+            with open(json_file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            src = None
+            meta = data.get('image_meta') or {}
+            src = meta.get('source') or meta.get('path')
+            if src:
+                candidate = self.images_dir / Path(src).name
+                if candidate.exists():
+                    return candidate
+        except Exception:
+            pass
+
+        stem = json_file.stem
+        for marker in ['_ocr_', '_layout_', '_merged_', '_chunks_', '_stage_a_', '_stage_b_', '_stage_c_']:
+            idx = stem.find(marker)
+            if idx != -1:
+                stem = stem[:idx]
+                break
         for ext in ['.jpg', '.jpeg', '.png', '.bmp']:
-            img_path = self.images_dir / f"{base_name}{ext}"
+            img_path = self.images_dir / f"{stem}{ext}"
             if img_path.exists():
                 return img_path
-        
         return None
     
     def visualize_ocr(self, ocr_file: Path) -> bool:

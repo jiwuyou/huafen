@@ -17,7 +17,14 @@ class HorizontalLineDetector:
                  min_line_length_ratio: float = 0.3,
                  angle_tolerance: float = 5.0,
                  y_cluster_gap: int = 3,
-                 morph_kernel_size: tuple = (50, 1)):
+                 morph_kernel_size: tuple = (50, 1),
+                 adaptive_block_size: int = 45,
+                 adaptive_C: int = 10,
+                 denoms: Optional[List[int]] = None,
+                 closing_kernel_width: int = 11,
+                 min_len_ratio: float = 0.02,
+                 max_thickness_ratio: float = 0.03,
+                 min_width_height_ratio: float = 3.0):
         """
         初始化横线检测器
         
@@ -26,11 +33,25 @@ class HorizontalLineDetector:
             angle_tolerance: 角度容差，单位度（默认5°）
             y_cluster_gap: y坐标聚类合并阈值，单位px（默认3）
             morph_kernel_size: 形态学核大小 (width, height)
+            adaptive_block_size: 自适应阈值窗口大小
+            adaptive_C: 自适应阈值常量
+            denoms: 多尺度核宽分母列表
+            closing_kernel_width: 闭运算核宽度
+            min_len_ratio: 最小线长占图宽比例（多尺度轮廓筛选）
+            max_thickness_ratio: 最大线厚占图高比例
+            min_width_height_ratio: 最小宽高比
         """
         self.min_line_length_ratio = min_line_length_ratio
         self.angle_tolerance = angle_tolerance
         self.y_cluster_gap = y_cluster_gap
         self.morph_kernel_size = morph_kernel_size
+        self.adaptive_block_size = adaptive_block_size
+        self.adaptive_C = adaptive_C
+        self.denoms = denoms or [220, 180, 140, 110, 85, 65, 50, 38, 28, 22]
+        self.closing_kernel_width = closing_kernel_width
+        self.min_len_ratio = min_len_ratio
+        self.max_thickness_ratio = max_thickness_ratio
+        self.min_width_height_ratio = min_width_height_ratio
     
     def detect(self, img: np.ndarray, image_path: Optional[str] = None) -> Dict:
         """
@@ -70,57 +91,49 @@ class HorizontalLineDetector:
         else:
             gray = img.copy()
         
-        # 2. 二值化（自适应阈值）
+        # 2. 二值化与轻度去噪
         binary = cv2.adaptiveThreshold(
             gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-            cv2.THRESH_BINARY_INV, 11, 2
+            cv2.THRESH_BINARY_INV, self.adaptive_block_size, self.adaptive_C
         )
+        binary = cv2.medianBlur(binary, 3)
         
-        # 3. 形态学操作提取水平结构
-        kernel_h = cv2.getStructuringElement(cv2.MORPH_RECT, self.morph_kernel_size)
-        horizontal = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel_h)
+        # 3. 多尺度提取水平结构并闭运算连通
+        accum = np.zeros_like(binary)
+        for d in self.denoms:
+            kw = max(7, w // d)
+            k = cv2.getStructuringElement(cv2.MORPH_RECT, (kw, 1))
+            tmp = cv2.morphologyEx(binary, cv2.MORPH_OPEN, k)
+            accum = cv2.bitwise_or(accum, tmp)
+        close_k = cv2.getStructuringElement(cv2.MORPH_RECT, (self.closing_kernel_width, 1))
+        accum = cv2.morphologyEx(accum, cv2.MORPH_CLOSE, close_k)
         
-        # 4. 霍夫变换检测线段
-        min_line_length = int(w * self.min_line_length_ratio)
-        lines = cv2.HoughLinesP(
-            horizontal,
-            rho=1,
-            theta=np.pi / 180,
-            threshold=50,
-            minLineLength=min_line_length,
-            maxLineGap=20
-        )
-        
-        # 5. 过滤和处理检测到的线段
+        # 4. 轮廓筛选
+        cnts, _ = cv2.findContours(accum, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         detected_lines = []
-        if lines is not None:
-            for line in lines:
-                x1, y1, x2, y2 = line[0]
-                
-                # 计算角度（相对于水平线）
-                if x2 - x1 == 0:
-                    continue  # 垂直线，跳过
-                
-                angle = abs(np.degrees(np.arctan2(y2 - y1, x2 - x1)))
-                
-                # 过滤非水平线
-                if angle > self.angle_tolerance and angle < (180 - self.angle_tolerance):
-                    continue
-                
-                # 计算线段属性
-                x_left = min(x1, x2)
-                x_right = max(x1, x2)
-                y_avg = (y1 + y2) / 2.0
-                length = x_right - x_left
-                length_ratio = length / w
-                
-                detected_lines.append({
-                    'y': y_avg,
-                    'x_left': x_left,
-                    'x_right': x_right,
-                    'length': length,
-                    'length_ratio': length_ratio
-                })
+        min_len_px = max(15, int(w * self.min_len_ratio))
+        max_thickness_px = max(10, int(h * self.max_thickness_ratio))
+        min_ratio = self.min_width_height_ratio
+        for c in cnts:
+            x, y, bw_w, bw_h = cv2.boundingRect(c)
+            if bw_w < min_len_px:
+                continue
+            if bw_h > max_thickness_px:
+                continue
+            if (bw_w / float(max(bw_h, 1))) < min_ratio:
+                continue
+            y_mid = y + bw_h // 2
+            x_left = x
+            x_right = x + bw_w
+            length = bw_w
+            length_ratio = length / float(w)
+            detected_lines.append({
+                'y': float(y_mid),
+                'x_left': float(x_left),
+                'x_right': float(x_right),
+                'length': float(length),
+                'length_ratio': float(length_ratio)
+            })
         
         # 6. 合并相近的线（y坐标聚类）
         merged_lines = self._merge_nearby_lines(detected_lines, w, h)

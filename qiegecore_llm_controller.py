@@ -6,6 +6,7 @@
 
 import os
 import sys
+import subprocess
 from pathlib import Path
 from datetime import datetime
 from typing import Optional
@@ -65,6 +66,11 @@ class LLMController:
         print("[4] 批量处理所有待处理提示词")
         print("[5] 查看处理历史")
         print("[6] 检查API配置")
+        print("[7] 启动解析监控")
+        print("[8] 启动提示词生成器")
+        print("[9] 启动规则执行器")
+        print("[10] 启动可视化器")
+        print("[11] 一键启动基础服务")
         print("[0] 退出")
         
         return input("\n请选择操作: ").strip()
@@ -323,6 +329,16 @@ class LLMController:
                 self.show_history()
             elif choice == '6':
                 self.check_api_config()
+            elif choice == '7':
+                self.start_service("qiegecore_parse_monitor.py", "解析监控")
+            elif choice == '8':
+                self.start_service("qiegecore_prompt_generator.py", "提示词生成器")
+            elif choice == '9':
+                self.start_service("qiegecore_rule_executor.py", "规则执行器")
+            elif choice == '10':
+                self.start_service("qiegecore_visualizer.py", "可视化器")
+            elif choice == '11':
+                self.start_all_services()
             elif choice == '0':
                 self.clear_screen()
                 print("\n感谢使用 qiegecore 大模型控制面板！\n")
@@ -330,6 +346,42 @@ class LLMController:
             else:
                 print("\n无效的选择，请重新输入。")
                 self.wait_for_key()
+
+    def start_service(self, script: str, name: str):
+        """启动单个基础服务"""
+        self.clear_screen()
+        self.print_header(f"启动{name}")
+        try:
+            if sys.platform == "win32":
+                subprocess.Popen(["start", "cmd", "/k", sys.executable, script], shell=True)
+                print(f"✓ 已在新窗口中启动{name}")
+            else:
+                subprocess.Popen([sys.executable, script])
+                print(f"✓ 已启动{name}")
+        except Exception as e:
+            print(f"✗ 启动失败: {e}")
+        self.wait_for_key()
+
+    def start_all_services(self):
+        """一键启动所有基础服务"""
+        self.clear_screen()
+        self.print_header("一键启动基础服务")
+        try:
+            if sys.platform == "win32":
+                subprocess.Popen(["start", "cmd", "/k", sys.executable, "qiegecore_parse_monitor.py"], shell=True)
+                subprocess.Popen(["start", "cmd", "/k", sys.executable, "qiegecore_prompt_generator.py"], shell=True)
+                subprocess.Popen(["start", "cmd", "/k", sys.executable, "qiegecore_rule_executor.py"], shell=True)
+                subprocess.Popen(["start", "cmd", "/k", sys.executable, "qiegecore_visualizer.py"], shell=True)
+                print("✓ 已在新窗口中启动所有服务")
+            else:
+                subprocess.Popen([sys.executable, "qiegecore_parse_monitor.py"])
+                subprocess.Popen([sys.executable, "qiegecore_prompt_generator.py"])
+                subprocess.Popen([sys.executable, "qiegecore_rule_executor.py"])
+                subprocess.Popen([sys.executable, "qiegecore_visualizer.py"])
+                print("✓ 已启动所有服务")
+        except Exception as e:
+            print(f"✗ 启动失败: {e}")
+        self.wait_for_key()
 
 
 def main():
