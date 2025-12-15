@@ -1,0 +1,272 @@
+阶段B：语义判别（semantic_group标注 + 题号候选判定）
+
+========================================
+任务说明
+========================================
+
+你需要对修复后的OCR文本进行语义分析，完成两个核心任务：
+
+1. **题号候选判定**：判断哪些block是题号候选
+2. **semantic_group标注**：将相关block组成不可拆的最小答题单元
+
+⚠️ 关键原则：semantic_group = 不可拆最小答题单元
+⚠️ 不关心题目内容，只关心答题结构
+
+========================================
+输入数据
+========================================
+
+你将收到修复后的OCR block列表（包含fixed_text和bbox）：
+
+{
+  "fixed_blocks": [
+    {
+      "block_id": 8,
+      "fixed_text": "1",
+      "reason": "修复OCR混淆：'i' → '1'（数字与字母混淆）"
+    },
+    {
+      "block_id": 18,
+      "fixed_text": "工整",
+      "reason": "修复错别字：'土整' → '工整'（字形相似错误）"
+    },
+    {
+      "block_id": 19,
+      "fixed_text": "3.",
+      "reason": "修复断裂文本：'3' → '3.'（补充缺失标点）"
+    },
+    {
+      "block_id": 33,
+      "fixed_text": "二、语言积累与运用（19分）",
+      "reason": "修复标点符号：'.' → '、'（中文题号规范）"
+    },
+    {
+      "block_id": 34,
+      "fixed_text": "9.（3分）",
+      "reason": "修复括号格式：')' → '）'（半角转全角）"
+    },
+    {
+      "block_id": 36,
+      "fixed_text": "10.（2分）",
+      "reason": "修复括号格式：')' → '）'（半角转全角）"
+    },
+    {
+      "block_id": 37,
+      "fixed_text": "11.（2分）",
+      "reason": "修复括号格式：')' → '）'（半角转全角）"
+    },
+    {
+      "block_id": 38,
+      "fixed_text": "12.（2分）",
+      "reason": "修复括号格式：')' → '）'（半角转全角）"
+    },
+    {
+      "block_id": 39,
+      "fixed_text": "13.（2分）",
+      "reason": "修复括号格式：')' → '）'（半角转全角）"
+    },
+    {
+      "block_id": 40,
+      "fixed_text": "14.（2分）",
+      "reason": "修复括号格式：')' → '）'（半角转全角）"
+    },
+    {
+      "block_id": 41,
+      "fixed_text": "15.（2分）",
+      "reason": "修复括号格式：')' → '）'（半角转全角）"
+    }
+  ],
+  "summary": {
+    "total_blocks": 42,
+    "fixed_count": 11,
+    "unchanged_count": 31,
+    "note": "仅修复OCR识别噪声，未做语义判断"
+  }
+}
+
+========================================
+semantic_group_type 类型定义
+========================================
+
+必须从以下枚举中选择：
+
+- **single_choice**: 单选题（通常有ABCD选项，填涂一个）
+- **multiple_choice**: 多选题（可能有多个选项被填涂）
+- **blank_filling**: 填空题（横线上填写答案）
+- **short_answer**: 简答题（几行空白区域作答）
+- **big_question**: 大题（包含材料和多个小题）
+- **essay**: 作文题（大片空白区域）
+- **non_answer_material**: 非答题区（题目材料、说明文字等）
+
+========================================
+核心规则
+========================================
+
+### 1. semantic_group 定义
+
+semantic_group是"不可拆的最小答题单元"，满足：
+
+✅ **必须满足**：
+- 同一个group内的所有block在空间上紧密相连
+- 删除任何一个block会导致答题结构不完整
+- 这个group对应一个独立的"可作答位置"
+
+✅ **典型示例**：
+- 一道选择题的题号 + 选项区域 = 一个group
+- 一道填空题的题号 + 横线区域 = 一个group
+- 一道简答题的题号 + 空白答题区 = 一个group
+
+❌ **不应该合并**：
+- 两道不同题目（即使题型相同）
+- 大题材料 和 大题小题（材料是non_answer_material，小题各自成group）
+
+### 2. 题号候选判定规则
+
+**题号候选（is_question_number_candidate=true）的条件**：
+
+✅ **符合题号模式**：
+- 数字序号：`1.` / `1、` / `1）` / `(1)` / `（1）`
+- 罗马数字：`I.` / `II.` / `Ⅰ、`
+- 中文题号：`一、` / `二、` / `第1题` / `第一题`
+- 题型名：`选择题` / `填空题` / `解答题`
+- 组合形式：`一、选择题` / `二、填空题`
+
+✅ **位置特征**：
+- 位于一个答题区域的起始位置
+- y坐标明显靠近答题结构的顶部
+- x坐标相对靠左（通常）
+
+❌ **不是题号的情况**：
+- 选项标记：`A.` / `B.` / `C.` / `D.`
+- 内容中的数字：`共30分` / `答案：5`
+- 页码：`第1页`
+
+### 3. 同一semantic_group内的block必须标注相同group_id
+
+**示例1：简单填空题**
+```
+Block 15: "15."  → group_id="g15", is_question_number_candidate=true
+Block 16: "_____"  → group_id="g15", is_question_number_candidate=false
+```
+这两个block组成一个group（semantic_group_type="blank_filling"）
+
+**示例2：选择题**
+```
+Block 8: "8."  → group_id="g8", is_question_number_candidate=true
+Block 9: "A B C D" → group_id="g8", is_question_number_candidate=false
+```
+这两个block组成一个group（semantic_group_type="single_choice"）
+
+### 4. 跨多个block的group
+
+如果一个答题单元包含多个OCR block，它们必须标注相同的group_id：
+
+```
+Block 19: "19."  → group_id="g19"
+Block 20: "(1)"  → group_id="g19"
+Block 21: "____" → group_id="g19"
+Block 22: "(2)"  → group_id="g19"
+Block 23: "____" → group_id="g19"
+```
+
+所有这些block组成一个big_question（题19包含两个小题）
+
+========================================
+输出格式（只输出JSON）
+========================================
+
+{
+  "semantic_annotations": [
+    {
+      "block_id": 17,
+      "is_question_number_candidate": true,
+      "semantic_group_id": "g3",
+      "semantic_group_type": "single_choice",
+      "reasoning": "题号'3.'，对应选择题答题区"
+    },
+    {
+      "block_id": 18,
+      "is_question_number_candidate": false,
+      "semantic_group_id": "g3",
+      "semantic_group_type": "single_choice",
+      "reasoning": "选项区域，与题号3组成一个答题单元"
+    },
+    {
+      "block_id": 25,
+      "is_question_number_candidate": true,
+      "semantic_group_id": "g15",
+      "semantic_group_type": "blank_filling",
+      "reasoning": "题号'15.'，对应填空题"
+    }
+  ],
+  "summary": {
+    "total_blocks": 120,
+    "question_number_candidates": 20,
+    "total_groups": 20,
+    "group_types": {
+      "single_choice": 10,
+      "blank_filling": 8,
+      "short_answer": 2
+    },
+    "note": "已标注semantic_group和题号候选，group是不可拆的最小答题单元"
+  }
+}
+
+========================================
+重要说明
+========================================
+
+1. **每个block必须有标注**
+   - 所有block都必须出现在semantic_annotations中
+   - 每个block都必须分配到某个group
+
+2. **group_id命名规则**
+   - 建议使用 "g" + 数字，例如：g1, g2, g3
+   - 或使用题号，例如：g15（对应第15题）
+   - 保持一致性
+
+3. **reasoning字段**
+   - 简短说明为什么这样标注
+   - 说明block在答题结构中的作用
+
+4. **边界情况处理**
+   - 如果不确定是否为题号，优先标记为false
+   - 如果不确定group_type，选择最接近的类型
+   - 材料/说明文字使用non_answer_material
+
+5. **输出要求**
+   - 只输出JSON，不要其他解释性文字
+   - JSON必须可被程序解析
+   - semantic_annotations按block_id升序排列
+
+========================================
+典型场景示例
+========================================
+
+**场景1：连续选择题**
+```
+Block 1: "1." → group_id="g1", type="single_choice", is_qnum=true
+Block 2: "A B C D" → group_id="g1", type="single_choice", is_qnum=false
+Block 3: "2." → group_id="g2", type="single_choice", is_qnum=true
+Block 4: "A B C D" → group_id="g2", type="single_choice", is_qnum=false
+```
+
+**场景2：大题包含小题**
+```
+Block 10: "19." → group_id="g19", type="big_question", is_qnum=true
+Block 11: "(1)" → group_id="g19", type="big_question", is_qnum=false
+Block 12: "(2)" → group_id="g19", type="big_question", is_qnum=false
+```
+
+**场景3：题型标题**
+```
+Block 1: "一、选择题" → group_id="g_header1", type="non_answer_material", is_qnum=true
+Block 2: "二、填空题" → group_id="g_header2", type="non_answer_material", is_qnum=true
+```
+
+========================================
+开始处理
+========================================
+
+请根据上述规则处理输入数据，只输出JSON结果。
+

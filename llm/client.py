@@ -7,6 +7,8 @@ import os
 import re
 import json
 import time
+import base64
+import mimetypes
 from typing import Optional, Dict, Any
 from openai import OpenAI
 
@@ -54,6 +56,44 @@ class LLMClient:
                     raise RuntimeError(f"API调用失败，已重试{self.max_retries}次: {last_error}")
         
         raise RuntimeError(f"API调用失败: {last_error}")
+    
+    def chat_with_image(self, prompt: str, image_path: Optional[str]) -> str:
+        if self.offline_mode:
+            raise RuntimeError("离线模式不支持联网聊天调用")
+        if not image_path:
+            return self.chat(prompt)
+        content = []
+        content.append({"type": "input_text", "text": prompt})
+        try:
+            mime, _ = mimetypes.guess_type(image_path)
+            if not mime:
+                mime = "image/png"
+            with open(image_path, "rb") as f:
+                b64 = base64.b64encode(f.read()).decode("ascii")
+            data_url = f"data:{mime};base64,{b64}"
+            content.append({"type": "input_image", "image_url": data_url})
+        except Exception:
+            return self.chat(prompt)
+        last_error = None
+        for attempt in range(self.max_retries):
+            try:
+                resp = self.client.chat.completions.create(
+                    model=self.model,
+                    messages=[{"role": "user", "content": content}],
+                    temperature=self.temperature,
+                    timeout=self.timeout,
+                )
+                return resp.choices[0].message.content
+            except Exception as e:
+                last_error = e
+                if attempt < self.max_retries - 1:
+                    wait_time = 2 ** attempt
+                    print(f"API调用失败 (尝试 {attempt + 1}/{self.max_retries}): {e}")
+                    print(f"等待 {wait_time} 秒后重试...")
+                    time.sleep(wait_time)
+                else:
+                    return self.chat(prompt)
+        return self.chat(prompt)
     
     def chat_json(self, prompt: str) -> Dict[Any, Any]:
         """调用LLM并智能提取JSON响应"""

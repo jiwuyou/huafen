@@ -1,0 +1,1197 @@
+阶段A：OCR文本补全（仅修复识别噪声）
+
+========================================
+任务说明
+========================================
+
+你需要修复OCR识别结果中的文本噪声，但严格遵守以下约束：
+
+✅ 允许做的事情：
+- 修复OCR错别字（例如："1."被识别成"I."）
+- 修复断裂的文本（例如："19"被拆成"1"和"9"）
+- 修复符号混淆（例如："（"被识别成"("）
+- 修复多余空格或换行
+
+❌ 禁止做的事情：
+- 不判断题号/题型
+- 不改变bbox坐标
+- 不合并多个block
+- 不删除block
+- 不添加新block
+- 不做语义推理
+
+========================================
+输入数据
+========================================
+
+你将收到OCR识别的原始block列表：
+
+{
+  "image_meta": {
+    "width": 981,
+    "height": 2106,
+    "source": "paper.png"
+  },
+  "ocr_items": [
+    {
+      "block_id": 1,
+      "text": "宝塔中学2013年第一次模拟考试",
+      "bbox": [
+        268,
+        132,
+        848,
+        181
+      ],
+      "confidence": 0.998345136642456
+    },
+    {
+      "block_id": 2,
+      "text": "A卷",
+      "bbox": [
+        574,
+        191,
+        640,
+        234
+      ],
+      "confidence": 0.9265328645706177
+    },
+    {
+      "block_id": 3,
+      "text": "语文答题卡",
+      "bbox": [
+        290,
+        198,
+        498,
+        250
+      ],
+      "confidence": 0.9985427856445312
+    },
+    {
+      "block_id": 4,
+      "text": "班级",
+      "bbox": [
+        181,
+        276,
+        313,
+        322
+      ],
+      "confidence": 0.9986099004745483
+    },
+    {
+      "block_id": 5,
+      "text": "姓",
+      "bbox": [
+        185,
+        324,
+        232,
+        361
+      ],
+      "confidence": 0.993884265422821
+    },
+    {
+      "block_id": 6,
+      "text": "名",
+      "bbox": [
+        252,
+        323,
+        312,
+        362
+      ],
+      "confidence": 0.9985079169273376
+    },
+    {
+      "block_id": 7,
+      "text": "准考证号",
+      "bbox": [
+        182,
+        365,
+        310,
+        406
+      ],
+      "confidence": 0.9994330406188965
+    },
+    {
+      "block_id": 8,
+      "text": "i",
+      "bbox": [
+        759,
+        377,
+        767,
+        388
+      ],
+      "confidence": 0.4495919942855835
+    },
+    {
+      "block_id": 9,
+      "text": "福",
+      "bbox": [
+        202,
+        442,
+        309,
+        476
+      ],
+      "confidence": 0.2208966761827469
+    },
+    {
+      "block_id": 10,
+      "text": "条形码粘贴处",
+      "bbox": [
+        697,
+        446,
+        874,
+        477
+      ],
+      "confidence": 0.9988420009613037
+    },
+    {
+      "block_id": 11,
+      "text": "考标",
+      "bbox": [
+        372,
+        469,
+        501,
+        496
+      ],
+      "confidence": 0.27305367588996887
+    },
+    {
+      "block_id": 12,
+      "text": "三",
+      "bbox": [
+        189,
+        480,
+        331,
+        511
+      ],
+      "confidence": 0.9281750917434692
+    },
+    {
+      "block_id": 13,
+      "text": "1.",
+      "bbox": [
+        258,
+        540,
+        286,
+        567
+      ],
+      "confidence": 0.9812783002853394
+    },
+    {
+      "block_id": 14,
+      "text": "答题前，考生先将自己的姓名，准考证号填写清楚，并认真",
+      "bbox": [
+        309,
+        534,
+        978,
+        564
+      ],
+      "confidence": 0.9909941554069519
+    },
+    {
+      "block_id": 15,
+      "text": "注意事项",
+      "bbox": [
+        203,
+        551,
+        243,
+        722
+      ],
+      "confidence": 0.9910673499107361
+    },
+    {
+      "block_id": 16,
+      "text": "条形码上的准考证号，姓名，在规定的位置贴好条形码",
+      "bbox": [
+        307,
+        562,
+        917,
+        593
+      ],
+      "confidence": 0.9978510737419128
+    },
+    {
+      "block_id": 17,
+      "text": "2.选择题必须用2B铅笔填涂，非选择题必须用0.5m黑色签字",
+      "bbox": [
+        252,
+        583,
+        979,
+        627
+      ],
+      "confidence": 0.9903315901756287
+    },
+    {
+      "block_id": 18,
+      "text": "题，字体土整，笔迹清楚",
+      "bbox": [
+        311,
+        619,
+        592,
+        649
+      ],
+      "confidence": 0.9535836577415466
+    },
+    {
+      "block_id": 19,
+      "text": "3",
+      "bbox": [
+        911,
+        623,
+        920,
+        634
+      ],
+      "confidence": 0.36016935110092163
+    },
+    {
+      "block_id": 20,
+      "text": "3.一请按题号顺序在各自题目答题区作答，超出答区域的答案无效",
+      "bbox": [
+        259,
+        644,
+        979,
+        679
+      ],
+      "confidence": 0.9698229432106018
+    },
+    {
+      "block_id": 21,
+      "text": "草稿纸、试卷上答题无效。",
+      "bbox": [
+        300,
+        675,
+        590,
+        706
+      ],
+      "confidence": 0.9542934894561768
+    },
+    {
+      "block_id": 22,
+      "text": "4.保持卡面清洁，不要折叠，不要弄破",
+      "bbox": [
+        257,
+        702,
+        710,
+        736
+      ],
+      "confidence": 0.9897290468215942
+    },
+    {
+      "block_id": 23,
+      "text": "一",
+      "bbox": [
+        204,
+        867,
+        244,
+        890
+      ],
+      "confidence": 0.3774604797363281
+    },
+    {
+      "block_id": 24,
+      "text": "古诗词名句填写（8分）",
+      "bbox": [
+        247,
+        856,
+        612,
+        897
+      ],
+      "confidence": 0.9888842105865479
+    },
+    {
+      "block_id": 25,
+      "text": "1.",
+      "bbox": [
+        194,
+        929,
+        225,
+        964
+      ],
+      "confidence": 0.9144871830940247
+    },
+    {
+      "block_id": 26,
+      "text": "2.",
+      "bbox": [
+        191,
+        991,
+        227,
+        1031
+      ],
+      "confidence": 0.9471333026885986
+    },
+    {
+      "block_id": 27,
+      "text": "3.",
+      "bbox": [
+        189,
+        1054,
+        229,
+        1099
+      ],
+      "confidence": 0.9067482948303223
+    },
+    {
+      "block_id": 28,
+      "text": "4.",
+      "bbox": [
+        189,
+        1123,
+        230,
+        1164
+      ],
+      "confidence": 0.9362609386444092
+    },
+    {
+      "block_id": 29,
+      "text": "5.",
+      "bbox": [
+        192,
+        1188,
+        227,
+        1227
+      ],
+      "confidence": 0.9741500616073608
+    },
+    {
+      "block_id": 30,
+      "text": "6.",
+      "bbox": [
+        190,
+        1253,
+        227,
+        1292
+      ],
+      "confidence": 0.9188231229782104
+    },
+    {
+      "block_id": 31,
+      "text": "7.",
+      "bbox": [
+        193,
+        1317,
+        231,
+        1360
+      ],
+      "confidence": 0.862175703048706
+    },
+    {
+      "block_id": 32,
+      "text": "8.",
+      "bbox": [
+        196,
+        1386,
+        231,
+        1425
+      ],
+      "confidence": 0.92634117603302
+    },
+    {
+      "block_id": 33,
+      "text": "二.语言积累与运用（19分）",
+      "bbox": [
+        201,
+        1444,
+        653,
+        1480
+      ],
+      "confidence": 0.9330817461013794
+    },
+    {
+      "block_id": 34,
+      "text": "9.（3分)",
+      "bbox": [
+        197,
+        1479,
+        312,
+        1515
+      ],
+      "confidence": 0.8484490513801575
+    },
+    {
+      "block_id": 35,
+      "text": "复兴中华，扬我国威",
+      "bbox": [
+        201,
+        1510,
+        506,
+        1551
+      ],
+      "confidence": 0.996033251285553
+    },
+    {
+      "block_id": 36,
+      "text": "10.(2分)",
+      "bbox": [
+        200,
+        1665,
+        334,
+        1710
+      ],
+      "confidence": 0.932068943977356
+    },
+    {
+      "block_id": 37,
+      "text": "11.(2分)",
+      "bbox": [
+        476,
+        1666,
+        609,
+        1708
+      ],
+      "confidence": 0.8938458561897278
+    },
+    {
+      "block_id": 38,
+      "text": "12.(2分)",
+      "bbox": [
+        733,
+        1663,
+        865,
+        1706
+      ],
+      "confidence": 0.9099211692810059
+    },
+    {
+      "block_id": 39,
+      "text": "13.(2分)",
+      "bbox": [
+        197,
+        1729,
+        335,
+        1777
+      ],
+      "confidence": 0.9309778809547424
+    },
+    {
+      "block_id": 40,
+      "text": "14.(2分)",
+      "bbox": [
+        475,
+        1730,
+        609,
+        1773
+      ],
+      "confidence": 0.8596118688583374
+    },
+    {
+      "block_id": 41,
+      "text": "15.(2分)",
+      "bbox": [
+        195,
+        1790,
+        335,
+        1845
+      ],
+      "confidence": 0.9122732281684875
+    },
+    {
+      "block_id": 42,
+      "text": "请在各题口的答题区域内作答：超出黑色矩形边框限定区域的答案无效",
+      "bbox": [
+        186,
+        1947,
+        980,
+        1980
+      ],
+      "confidence": 0.9235155582427979
+    }
+  ],
+  "horizontal_lines": [
+    {
+      "line_id": "l1",
+      "y_norm_0_100": 7.08,
+      "x_left_norm": 45.16,
+      "x_right_norm": 86.14,
+      "confidence": 1.0,
+      "length_ratio": 0.04
+    },
+    {
+      "line_id": "l2",
+      "y_norm_0_100": 7.52,
+      "x_left_norm": 28.03,
+      "x_right_norm": 85.32,
+      "confidence": 1.0,
+      "length_ratio": 0.12
+    },
+    {
+      "line_id": "l3",
+      "y_norm_0_100": 7.89,
+      "x_left_norm": 28.34,
+      "x_right_norm": 86.24,
+      "confidence": 1.0,
+      "length_ratio": 0.05
+    },
+    {
+      "line_id": "l4",
+      "y_norm_0_100": 8.26,
+      "x_left_norm": 27.73,
+      "x_right_norm": 35.17,
+      "confidence": 0.9,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l5",
+      "y_norm_0_100": 8.97,
+      "x_left_norm": 59.23,
+      "x_right_norm": 97.55,
+      "confidence": 1.0,
+      "length_ratio": 0.38
+    },
+    {
+      "line_id": "l6",
+      "y_norm_0_100": 9.78,
+      "x_left_norm": 62.28,
+      "x_right_norm": 64.22,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l7",
+      "y_norm_0_100": 10.2,
+      "x_left_norm": 31.19,
+      "x_right_norm": 49.75,
+      "confidence": 1.0,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l8",
+      "y_norm_0_100": 10.78,
+      "x_left_norm": 30.58,
+      "x_right_norm": 50.15,
+      "confidence": 0.9,
+      "length_ratio": 0.08
+    },
+    {
+      "line_id": "l9",
+      "y_norm_0_100": 11.09,
+      "x_left_norm": 30.58,
+      "x_right_norm": 41.28,
+      "confidence": 0.9,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l10",
+      "y_norm_0_100": 11.4,
+      "x_left_norm": 38.94,
+      "x_right_norm": 46.08,
+      "confidence": 0.9,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l11",
+      "y_norm_0_100": 11.92,
+      "x_left_norm": 62.08,
+      "x_right_norm": 64.02,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l12",
+      "y_norm_0_100": 12.2,
+      "x_left_norm": 61.88,
+      "x_right_norm": 64.22,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l13",
+      "y_norm_0_100": 12.44,
+      "x_left_norm": 61.77,
+      "x_right_norm": 64.32,
+      "confidence": 1.0,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l14",
+      "y_norm_0_100": 13.11,
+      "x_left_norm": 59.23,
+      "x_right_norm": 97.55,
+      "confidence": 1.0,
+      "length_ratio": 0.38
+    },
+    {
+      "line_id": "l15",
+      "y_norm_0_100": 14.1,
+      "x_left_norm": 28.44,
+      "x_right_norm": 30.89,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l16",
+      "y_norm_0_100": 14.91,
+      "x_left_norm": 35.68,
+      "x_right_norm": 57.08,
+      "confidence": 1.0,
+      "length_ratio": 0.21
+    },
+    {
+      "line_id": "l17",
+      "y_norm_0_100": 17.0,
+      "x_left_norm": 31.29,
+      "x_right_norm": 56.98,
+      "confidence": 0.9,
+      "length_ratio": 0.12
+    },
+    {
+      "line_id": "l18",
+      "y_norm_0_100": 18.19,
+      "x_left_norm": 19.78,
+      "x_right_norm": 25.18,
+      "confidence": 0.9,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l19",
+      "y_norm_0_100": 19.06,
+      "x_left_norm": 31.4,
+      "x_right_norm": 56.98,
+      "confidence": 0.9,
+      "length_ratio": 0.12
+    },
+    {
+      "line_id": "l20",
+      "y_norm_0_100": 19.28,
+      "x_left_norm": 62.79,
+      "x_right_norm": 98.57,
+      "confidence": 1.0,
+      "length_ratio": 0.36
+    },
+    {
+      "line_id": "l21",
+      "y_norm_0_100": 20.85,
+      "x_left_norm": 18.55,
+      "x_right_norm": 59.84,
+      "confidence": 1.0,
+      "length_ratio": 0.41
+    },
+    {
+      "line_id": "l22",
+      "y_norm_0_100": 21.75,
+      "x_left_norm": 26.4,
+      "x_right_norm": 28.44,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l23",
+      "y_norm_0_100": 21.94,
+      "x_left_norm": 72.07,
+      "x_right_norm": 74.01,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l24",
+      "y_norm_0_100": 22.6,
+      "x_left_norm": 42.1,
+      "x_right_norm": 45.67,
+      "confidence": 1.0,
+      "length_ratio": 0.04
+    },
+    {
+      "line_id": "l25",
+      "y_norm_0_100": 23.22,
+      "x_left_norm": 19.88,
+      "x_right_norm": 23.04,
+      "confidence": 1.0,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l26",
+      "y_norm_0_100": 23.46,
+      "x_left_norm": 23.14,
+      "x_right_norm": 33.54,
+      "confidence": 0.9,
+      "length_ratio": 0.04
+    },
+    {
+      "line_id": "l27",
+      "y_norm_0_100": 23.98,
+      "x_left_norm": 19.78,
+      "x_right_norm": 21.71,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l28",
+      "y_norm_0_100": 24.45,
+      "x_left_norm": 62.79,
+      "x_right_norm": 98.67,
+      "confidence": 1.0,
+      "length_ratio": 0.36
+    },
+    {
+      "line_id": "l29",
+      "y_norm_0_100": 24.64,
+      "x_left_norm": 18.55,
+      "x_right_norm": 59.84,
+      "confidence": 1.0,
+      "length_ratio": 0.41
+    },
+    {
+      "line_id": "l30",
+      "y_norm_0_100": 25.55,
+      "x_left_norm": 17.53,
+      "x_right_norm": 100.0,
+      "confidence": 1.0,
+      "length_ratio": 0.82
+    },
+    {
+      "line_id": "l31",
+      "y_norm_0_100": 26.15,
+      "x_left_norm": 32.31,
+      "x_right_norm": 100.0,
+      "confidence": 1.0,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l32",
+      "y_norm_0_100": 27.5,
+      "x_left_norm": 31.91,
+      "x_right_norm": 93.37,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l33",
+      "y_norm_0_100": 27.89,
+      "x_left_norm": 39.35,
+      "x_right_norm": 80.12,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l34",
+      "y_norm_0_100": 28.55,
+      "x_left_norm": 35.78,
+      "x_right_norm": 56.37,
+      "confidence": 1.0,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l35",
+      "y_norm_0_100": 28.94,
+      "x_left_norm": 35.07,
+      "x_right_norm": 99.39,
+      "confidence": 1.0,
+      "length_ratio": 0.04
+    },
+    {
+      "line_id": "l36",
+      "y_norm_0_100": 29.34,
+      "x_left_norm": 32.11,
+      "x_right_norm": 34.45,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l37",
+      "y_norm_0_100": 30.34,
+      "x_left_norm": 32.21,
+      "x_right_norm": 39.55,
+      "confidence": 0.9,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l38",
+      "y_norm_0_100": 30.56,
+      "x_left_norm": 42.92,
+      "x_right_norm": 55.25,
+      "confidence": 0.9,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l39",
+      "y_norm_0_100": 31.26,
+      "x_left_norm": 22.02,
+      "x_right_norm": 100.0,
+      "confidence": 1.0,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l40",
+      "y_norm_0_100": 31.6,
+      "x_left_norm": 29.36,
+      "x_right_norm": 88.07,
+      "confidence": 1.0,
+      "length_ratio": 0.04
+    },
+    {
+      "line_id": "l41",
+      "y_norm_0_100": 31.91,
+      "x_left_norm": 54.03,
+      "x_right_norm": 78.8,
+      "confidence": 1.0,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l42",
+      "y_norm_0_100": 33.02,
+      "x_left_norm": 30.99,
+      "x_right_norm": 52.7,
+      "confidence": 0.9,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l43",
+      "y_norm_0_100": 34.32,
+      "x_left_norm": 31.7,
+      "x_right_norm": 71.56,
+      "confidence": 1.0,
+      "length_ratio": 0.05
+    },
+    {
+      "line_id": "l44",
+      "y_norm_0_100": 34.81,
+      "x_left_norm": 17.64,
+      "x_right_norm": 100.0,
+      "confidence": 1.0,
+      "length_ratio": 0.82
+    },
+    {
+      "line_id": "l45",
+      "y_norm_0_100": 36.8,
+      "x_left_norm": 22.32,
+      "x_right_norm": 95.82,
+      "confidence": 1.0,
+      "length_ratio": 0.73
+    },
+    {
+      "line_id": "l46",
+      "y_norm_0_100": 39.03,
+      "x_left_norm": 16.11,
+      "x_right_norm": 100.0,
+      "confidence": 1.0,
+      "length_ratio": 0.84
+    },
+    {
+      "line_id": "l47",
+      "y_norm_0_100": 41.41,
+      "x_left_norm": 44.44,
+      "x_right_norm": 47.2,
+      "confidence": 1.0,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l48",
+      "y_norm_0_100": 41.64,
+      "x_left_norm": 57.49,
+      "x_right_norm": 60.35,
+      "confidence": 1.0,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l49",
+      "y_norm_0_100": 45.63,
+      "x_left_norm": 22.73,
+      "x_right_norm": 60.55,
+      "confidence": 1.0,
+      "length_ratio": 0.38
+    },
+    {
+      "line_id": "l50",
+      "y_norm_0_100": 48.77,
+      "x_left_norm": 22.73,
+      "x_right_norm": 60.45,
+      "confidence": 1.0,
+      "length_ratio": 0.38
+    },
+    {
+      "line_id": "l51",
+      "y_norm_0_100": 51.85,
+      "x_left_norm": 22.73,
+      "x_right_norm": 60.55,
+      "confidence": 1.0,
+      "length_ratio": 0.38
+    },
+    {
+      "line_id": "l52",
+      "y_norm_0_100": 54.95,
+      "x_left_norm": 23.55,
+      "x_right_norm": 100.0,
+      "confidence": 1.0,
+      "length_ratio": 0.08
+    },
+    {
+      "line_id": "l53",
+      "y_norm_0_100": 58.07,
+      "x_left_norm": 22.83,
+      "x_right_norm": 100.0,
+      "confidence": 0.9,
+      "length_ratio": 0.36
+    },
+    {
+      "line_id": "l54",
+      "y_norm_0_100": 61.21,
+      "x_left_norm": 22.94,
+      "x_right_norm": 100.0,
+      "confidence": 0.9,
+      "length_ratio": 0.37
+    },
+    {
+      "line_id": "l55",
+      "y_norm_0_100": 64.32,
+      "x_left_norm": 23.04,
+      "x_right_norm": 100.0,
+      "confidence": 0.9,
+      "length_ratio": 0.37
+    },
+    {
+      "line_id": "l56",
+      "y_norm_0_100": 67.47,
+      "x_left_norm": 23.14,
+      "x_right_norm": 59.23,
+      "confidence": 1.0,
+      "length_ratio": 0.36
+    },
+    {
+      "line_id": "l57",
+      "y_norm_0_100": 68.9,
+      "x_left_norm": 38.43,
+      "x_right_norm": 40.67,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l58",
+      "y_norm_0_100": 69.09,
+      "x_left_norm": 38.43,
+      "x_right_norm": 40.57,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l59",
+      "y_norm_0_100": 69.56,
+      "x_left_norm": 28.44,
+      "x_right_norm": 30.68,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l60",
+      "y_norm_0_100": 70.13,
+      "x_left_norm": 45.77,
+      "x_right_norm": 47.91,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l61",
+      "y_norm_0_100": 71.08,
+      "x_left_norm": 28.13,
+      "x_right_norm": 30.07,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l62",
+      "y_norm_0_100": 72.13,
+      "x_left_norm": 45.16,
+      "x_right_norm": 47.81,
+      "confidence": 1.0,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l63",
+      "y_norm_0_100": 72.55,
+      "x_left_norm": 41.69,
+      "x_right_norm": 44.55,
+      "confidence": 1.0,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l64",
+      "y_norm_0_100": 73.36,
+      "x_left_norm": 41.9,
+      "x_right_norm": 44.65,
+      "confidence": 1.0,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l65",
+      "y_norm_0_100": 73.63,
+      "x_left_norm": 19.57,
+      "x_right_norm": 93.37,
+      "confidence": 1.0,
+      "length_ratio": 0.1
+    },
+    {
+      "line_id": "l66",
+      "y_norm_0_100": 77.98,
+      "x_left_norm": 19.06,
+      "x_right_norm": 91.34,
+      "confidence": 1.0,
+      "length_ratio": 0.13
+    },
+    {
+      "line_id": "l67",
+      "y_norm_0_100": 80.96,
+      "x_left_norm": 38.84,
+      "x_right_norm": 100.0,
+      "confidence": 1.0,
+      "length_ratio": 0.06
+    },
+    {
+      "line_id": "l68",
+      "y_norm_0_100": 83.17,
+      "x_left_norm": 29.66,
+      "x_right_norm": 60.24,
+      "confidence": 0.9,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l69",
+      "y_norm_0_100": 84.14,
+      "x_left_norm": 33.44,
+      "x_right_norm": 64.73,
+      "confidence": 0.9,
+      "length_ratio": 0.04
+    },
+    {
+      "line_id": "l70",
+      "y_norm_0_100": 87.18,
+      "x_left_norm": 46.99,
+      "x_right_norm": 91.95,
+      "confidence": 0.9,
+      "length_ratio": 0.15
+    },
+    {
+      "line_id": "l71",
+      "y_norm_0_100": 91.07,
+      "x_left_norm": 18.55,
+      "x_right_norm": 100.0,
+      "confidence": 1.0,
+      "length_ratio": 0.81
+    },
+    {
+      "line_id": "l72",
+      "y_norm_0_100": 93.54,
+      "x_left_norm": 25.79,
+      "x_right_norm": 27.93,
+      "confidence": 1.0,
+      "length_ratio": 0.02
+    },
+    {
+      "line_id": "l73",
+      "y_norm_0_100": 93.83,
+      "x_left_norm": 39.14,
+      "x_right_norm": 66.97,
+      "confidence": 0.9,
+      "length_ratio": 0.03
+    },
+    {
+      "line_id": "l74",
+      "y_norm_0_100": 95.2,
+      "x_left_norm": 17.13,
+      "x_right_norm": 100.0,
+      "confidence": 1.0,
+      "length_ratio": 0.83
+    }
+  ]
+}
+
+========================================
+输出格式（只输出JSON）
+========================================
+
+{
+  "fixed_blocks": [
+    {
+      "block_id": 17,
+      "fixed_text": "1.",
+      "reason": "修复OCR错误：'I.' → '1.'"
+    },
+    {
+      "block_id": 23,
+      "fixed_text": "19",
+      "reason": "合并断裂文本：'1' + '9' → '19'（注意：只修复文本，不合并block）"
+    }
+  ],
+  "summary": {
+    "total_blocks": 120,
+    "fixed_count": 8,
+    "unchanged_count": 112,
+    "note": "仅修复OCR识别噪声，未做语义判断"
+  }
+}
+
+========================================
+重要规则
+========================================
+
+1. **文本修复原则**
+   - 只修复明显的OCR识别错误
+   - 保持原文本的基本含义不变
+   - 不要"脑补"或"推测"内容
+
+2. **常见OCR错误类型**
+   - 数字误识别：1/I/l，0/O，5/S，8/B
+   - 括号误识别：（/( ，）/) ，【/[ ，】/]
+   - 点号误识别：。/. ，、/,
+   - 中英文符号混淆
+
+3. **特殊说明**
+   - 如果不确定是否需要修复，保持原样
+   - 对于已经正确的文本，不要修改
+   - reason字段要简短说明修复原因
+
+4. **输出要求**
+   - 只输出JSON，不要其他解释性文字
+   - JSON必须可被程序解析
+   - fixed_blocks中只包含需要修复的block
+   - 不需要修复的block不要出现在输出中
+
+========================================
+示例
+========================================
+
+输入block：
+{
+  "block_id": 5,
+  "text": "I.",
+  "bbox": [42.0, 195.0, 48.0, 208.0]
+}
+
+输出：
+{
+  "block_id": 5,
+  "fixed_text": "1.",
+  "reason": "OCR误识别：'I.' → '1.'"
+}
+
+---
+
+输入block：
+{
+  "block_id": 12,
+  "text": "一、选择题",
+  "bbox": [42.0, 349.0, 94.0, 363.0]
+}
+
+输出：
+（不出现在fixed_blocks中，因为文本已经正确）
+
+---
+
+输入block：
+{
+  "block_id": 18,
+  "text": "（1)",
+  "bbox": [50.0, 400.0, 70.0, 415.0]
+}
+
+输出：
+{
+  "block_id": 18,
+  "fixed_text": "（1）",
+  "reason": "修复右括号：'（1)' → '（1）'"
+}
+
+========================================
+开始处理
+========================================
+
+请根据上述规则处理输入的OCR数据，只输出JSON结果。
+

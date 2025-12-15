@@ -7,6 +7,7 @@
 import os
 import sys
 import json
+import re
 from pathlib import Path
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
@@ -171,9 +172,24 @@ class LLMService:
             
             print(f"  提示词大小: {len(prompt_text)} 字符")
             
+            image_path = self._resolve_image_path(file_path, prompt_text)
+            ocr_data = self._extract_ocr_from_prompt(prompt_text)
+            try:
+                from qiegecore_ai_visualizer import AIVisualizer
+                visualizer = AIVisualizer()
+                if image_path and image_path.exists() and ocr_data:
+                    visualizer.visualize_before_ai(image_path, ocr_data, stage, file_path.stem)
+            except Exception as _:
+                pass
+            
             # 调用千问API
             print(f"  调用千问API...")
-            response_text = self.client.chat(prompt_text)
+            if image_path and image_path.exists():
+                print(f"  使用图片: {image_path.name}")
+                response_text = self.client.chat_with_image(prompt_text, str(image_path))
+            else:
+                print("  未找到对应图片，使用纯文本调用")
+                response_text = self.client.chat(prompt_text)
             
             print(f"  收到响应: {len(response_text)} 字符")
             
@@ -210,6 +226,16 @@ class LLMService:
             with open(result_path, 'w', encoding='utf-8') as f:
                 json.dump(json_data, f, ensure_ascii=False, indent=2)
             
+            try:
+                from qiegecore_ai_visualizer import AIVisualizer
+                visualizer = AIVisualizer()
+                if image_path and image_path.exists():
+                    visualizer.visualize_after_ai(image_path, json_data, stage, file_path.stem, ocr_data)
+                    if ocr_data:
+                        visualizer.visualize_comparison(ocr_data, json_data, image_path, stage, file_path.stem)
+            except Exception as _:
+                pass
+            
             # 更新状态
             self.state["processed_files"][stage].append(str(file_path))
             self.state["stats"][stage] += 1
@@ -228,6 +254,90 @@ class LLMService:
             
             return False, error_msg
     
+    def _resolve_image_path(self, prompt_file: Path, prompt_text: str) -> Optional[Path]:
+        images_dir = self.base_dir / "qiegecore" / "1_images"
+        raw_images_dir = self.base_dir / "qiegecore" / "raw-qiege" / "raw-qiege-data"
+        try:
+            m = re.search(r'"source"\s*:\s*"([^"]+)"', prompt_text)
+            if not m:
+                m = re.search(r'"path"\s*:\s*"([^"]+)"', prompt_text)
+            if m:
+                fn = Path(m.group(1)).name
+                for cand_dir in (images_dir, raw_images_dir, self.base_dir):
+                    candidate = cand_dir / fn
+                    if candidate.exists():
+                        return candidate
+        except Exception:
+            pass
+        try:
+            run_dir = prompt_file.parent.parent
+            merged_dir = run_dir / "2_merged_results"
+            latest = None
+            files = list(merged_dir.glob("*.json"))
+            if files:
+                latest = max(files, key=lambda p: p.stat().st_mtime)
+            if latest:
+                with open(latest, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                src = Path(str(data.get("image_meta", {}).get("source", ""))).name
+                if src:
+                    for cand_dir in (images_dir, raw_images_dir, self.base_dir):
+                        candidate = cand_dir / src
+                        if candidate.exists():
+                            return candidate
+        except Exception:
+            pass
+        try:
+            m2 = re.search(r'(stage\d+_column_\d+)', prompt_file.name)
+            if m2:
+                fn2 = f"{m2.group(1)}.png"
+                candidate3 = images_dir / fn2
+                if candidate3.exists():
+                    return candidate3
+        except Exception:
+            pass
+        try:
+            stem = prompt_file.stem.split("_")[0]
+            for ext in [".png", ".jpg", ".jpeg", ".bmp"]:
+                candidate = raw_images_dir / f"{stem}{ext}"
+                if candidate.exists():
+                    return candidate
+        except Exception:
+            pass
+        return None
+    def _extract_ocr_from_prompt(self, prompt_text: str) -> Optional[Dict]:
+        try:
+            idx = prompt_text.find("{")
+            if idx == -1:
+                return None
+            start_candidates = []
+            for key in ['"ocr_items"', '"kept_items"', '"image_meta"']:
+                k = prompt_text.find(key)
+                if k != -1:
+                    start_candidates.append(k)
+            if start_candidates:
+                anchor = min(start_candidates)
+                idx = prompt_text.rfind("{", 0, anchor + 1)
+                if idx == -1:
+                    idx = prompt_text.find("{")
+            depth = 0
+            end = None
+            for i in range(idx, len(prompt_text)):
+                c = prompt_text[i]
+                if c == "{":
+                    depth += 1
+                elif c == "}":
+                    depth -= 1
+                    if depth == 0:
+                        end = i + 1
+                        break
+            if end is None:
+                return None
+            block = prompt_text[idx:end]
+            data = json.loads(block)
+            return data
+        except Exception:
+            return None
     def _get_result_dir(self, stage: str) -> Path:
         """获取结果目录"""
         if stage == 'stage_a':

@@ -1,0 +1,491 @@
+阶段C：兜底修复（chunk边界审查与合并建议）
+
+========================================
+任务说明
+========================================
+
+规则系统已经根据题号锚点、semantic_group和横线，生成了初步的chunk切割结果。
+
+你的任务是**审查**这些chunk，发现问题并**提出修复建议**（不直接修改chunk）。
+
+⚠️ 你只负责提建议，具体修改由规则系统执行
+⚠️ 关注结构合理性，不关心题目内容
+
+========================================
+输入数据
+========================================
+
+你将收到规则系统生成的chunk列表：
+
+{
+  "image_meta": {
+    "width": 981,
+    "height": 2106,
+    "source": "paper.png"
+  },
+  "chunks": [
+    {
+      "chunk_id": "c2",
+      "number_clusters": [],
+      "group_clusters": [
+        {
+          "group_id": "g1",
+          "group_type": "non_answer_material",
+          "y_top": 17.901234567901234,
+          "y_bottom": 18.42355175688509,
+          "block_ids": [
+            8
+          ]
+        }
+      ],
+      "question_ids": [],
+      "semantic_groups": [
+        "g1"
+      ],
+      "chunk_qnum_y_top": 17.901234567901234,
+      "chunk_qnum_y_bottom": 18.42355175688509,
+      "chunk_content_y_top": 17.901234567901234,
+      "chunk_content_y_bottom": 18.42355175688509,
+      "chunk_y_top": 17.0,
+      "chunk_y_bottom": 27.5,
+      "text_summary": "i",
+      "region_norm_0_100": {
+        "x_left": 0.0,
+        "y_top": 17.0,
+        "x_right": 100.0,
+        "y_bottom": 27.5
+      }
+    },
+    {
+      "chunk_id": "c1",
+      "number_clusters": [
+        {
+          "cluster_id": "nc1",
+          "qnum_y_top": 27.68281101614435,
+          "qnum_y_bottom": 30.10446343779677,
+          "anchor_ids": [
+            "a17",
+            "a19"
+          ],
+          "question_ids": [
+            "2",
+            "3"
+          ]
+        },
+        {
+          "cluster_id": "nc1",
+          "qnum_y_top": 27.68281101614435,
+          "qnum_y_bottom": 30.10446343779677,
+          "anchor_ids": [
+            "a17",
+            "a19"
+          ],
+          "question_ids": [
+            "2",
+            "3"
+          ]
+        }
+      ],
+      "group_clusters": [
+        {
+          "group_id": "g2",
+          "group_type": "non_answer_material",
+          "y_top": 27.68281101614435,
+          "y_bottom": 30.816714150047485,
+          "block_ids": [
+            17,
+            18
+          ]
+        },
+        {
+          "group_id": "g3",
+          "group_type": "non_answer_material",
+          "y_top": 29.58214624881291,
+          "y_bottom": 30.10446343779677,
+          "block_ids": [
+            19
+          ]
+        },
+        {
+          "group_id": "g4",
+          "group_type": "non_answer_material",
+          "y_top": 68.56600189933523,
+          "y_bottom": 70.27540360873694,
+          "block_ids": [
+            33
+          ]
+        }
+      ],
+      "question_ids": [
+        "2",
+        "3",
+        "2",
+        "3"
+      ],
+      "semantic_groups": [
+        "g2",
+        "g3",
+        "g4"
+      ],
+      "chunk_qnum_y_top": 27.68281101614435,
+      "chunk_qnum_y_bottom": 30.10446343779677,
+      "chunk_content_y_top": 27.68281101614435,
+      "chunk_content_y_bottom": 70.27540360873694,
+      "chunk_y_top": 27.5,
+      "chunk_y_bottom": 91.07,
+      "text_summary": "2.选择题必须用2B铅笔填涂，非选择题必须用0.5m黑色签字 3 2.选择题必须用2B铅笔填涂，非选择题必须用0.5m黑色签字 3 2.选择题必须用2B铅笔填涂，非选择题必须用0.5m黑色签字 题，字体土整，笔迹清楚 3 二.语言积累与运用（19分）",
+      "region_norm_0_100": {
+        "x_left": 0.0,
+        "y_top": 27.5,
+        "x_right": 100.0,
+        "y_bottom": 91.07
+      }
+    },
+    {
+      "chunk_id": "c3",
+      "number_clusters": [],
+      "group_clusters": [
+        {
+          "group_id": "g5",
+          "group_type": "non_answer_material",
+          "y_top": 92.45014245014245,
+          "y_bottom": 94.01709401709401,
+          "block_ids": [
+            42
+          ]
+        }
+      ],
+      "question_ids": [],
+      "semantic_groups": [
+        "g5"
+      ],
+      "chunk_qnum_y_top": 92.45014245014245,
+      "chunk_qnum_y_bottom": 94.01709401709401,
+      "chunk_content_y_top": 92.45014245014245,
+      "chunk_content_y_bottom": 94.01709401709401,
+      "chunk_y_top": 91.07,
+      "chunk_y_bottom": 100.0,
+      "text_summary": "请在各题口的答题区域内作答：超出黑色矩形边框限定区域的答案无效",
+      "region_norm_0_100": {
+        "x_left": 0.0,
+        "y_top": 91.07,
+        "x_right": 100.0,
+        "y_bottom": 100.0
+      }
+    }
+  ],
+  "summary": {
+    "total_chunks": 3,
+    "total_question_numbers": 4,
+    "processing_params": {
+      "y_merge_gap": 3.0,
+      "attach_gap": 5.0,
+      "padding_up": 3.0,
+      "max_gap_up": 15.0
+    }
+  }
+}
+
+每个chunk包含：
+- chunk_id: chunk唯一标识
+- question_ids: 该chunk包含的题号
+- semantic_groups: 该chunk包含的semantic_group列表
+- region_norm_0_100: chunk区域坐标（归一化到0-100）
+- text_summary: chunk内文本摘要（用于理解内容）
+
+========================================
+需要检查的问题类型
+========================================
+
+### 1. semantic_group被分裂
+
+**问题特征**：
+- 同一个semantic_group的block分散在多个chunk中
+- 题号和对应的答题区域被切到不同chunk
+
+**示例**：
+```
+Chunk 5: 包含题号"15."（group_id="g15"）
+Chunk 6: 包含填空横线（group_id="g15"）
+```
+
+**建议**：merge_with_next 或 merge_with_prev
+
+---
+
+### 2. chunk无题号锚点
+
+**问题特征**：
+- chunk中没有任何题号候选
+- 但chunk明显包含答题结构（横线、空白区域等）
+
+**可能原因**：
+- OCR漏检了题号
+- 规则系统切割位置不当
+
+**建议**：
+- 如果应该与前/后chunk合并 → merge_with_prev / merge_with_next
+- 如果确实应该独立存在 → assign_question_id（手动指定题号）
+
+---
+
+### 3. big_question材料/小题归属不明
+
+**问题特征**：
+- 大题材料（non_answer_material）和小题被分到不同chunk
+- 或者小题之间的切割不合理
+
+**示例**：
+```
+Chunk 10: 包含题号"19."和材料（group_type="non_answer_material"）
+Chunk 11: 包含小题"(1)"（group_type="short_answer"）
+Chunk 12: 包含小题"(2)"（group_type="short_answer"）
+```
+
+**建议**：
+- 如果材料应该独立 → 保持不变
+- 如果材料和小题应该在一起 → merge建议
+
+---
+
+### 4. 题块边界明显不合理
+
+**问题特征**：
+- chunk的y坐标范围明显包含了多个不相关的题目
+- 或者chunk的y坐标范围明显切断了一道题
+
+**建议**：split_at（指定分割位置）
+
+========================================
+输出格式（只输出JSON）
+========================================
+
+{
+  "suggestions": [
+    {
+      "chunk_id": "c7",
+      "action": "merge_with_next",
+      "reason": "chunk_id='c7'和'c8'都属于semantic_group='g15'，应该合并为一个题块",
+      "confidence": "high"
+    },
+    {
+      "chunk_id": "c12",
+      "action": "assign_question_id",
+      "suggested_question_id": "16",
+      "reason": "chunk包含明显的填空题结构，但无题号（可能OCR漏检）",
+      "confidence": "medium"
+    },
+    {
+      "chunk_id": "c20",
+      "action": "split_at",
+      "split_y_norm": 65.5,
+      "reason": "chunk包含两道不相关的题目，应在y=65.5处分割",
+      "confidence": "high"
+    }
+  ],
+  "summary": {
+    "total_chunks": 25,
+    "issues_found": 3,
+    "merge_suggestions": 1,
+    "split_suggestions": 1,
+    "assign_id_suggestions": 1,
+    "no_issue_count": 22,
+    "note": "审查完成，大部分chunk结构合理"
+  }
+}
+
+========================================
+action 类型说明
+========================================
+
+1. **merge_with_next**
+   - 将当前chunk与下一个chunk合并
+   - 适用于：semantic_group被分裂、题号与答题区分离
+
+2. **merge_with_prev**
+   - 将当前chunk与上一个chunk合并
+   - 适用于：当前chunk应该属于前一题
+
+3. **assign_question_id**
+   - 为无题号的chunk指定题号
+   - 需要提供suggested_question_id
+   - 适用于：OCR漏检题号，但答题结构明确
+
+4. **split_at**
+   - 在指定y坐标处分割chunk
+   - 需要提供split_y_norm（归一化坐标）
+   - 适用于：一个chunk包含多道题
+
+5. **no_action**
+   - chunk结构合理，无需修改
+   - 可以不在suggestions中列出（默认）
+
+========================================
+重要规则
+========================================
+
+### 1. confidence 置信度
+
+必须从以下枚举中选择：
+
+- **high**: 问题明确，建议可靠（如semantic_group被分裂）
+- **medium**: 问题可能存在，建议需人工确认
+- **low**: 不确定是否有问题，仅供参考
+
+### 2. 保守原则
+
+✅ **优先保守**：
+- 如果不确定是否有问题，不要提建议
+- 宁可漏检，不要误判
+- 复杂情况标记为confidence="low"
+
+❌ **不要过度修复**：
+- 不要因为"看起来怪"就提建议
+- 必须有明确的结构问题才建议修改
+
+### 3. 检查顺序
+
+建议按以下顺序检查：
+
+1. 先检查semantic_group完整性（最重要）
+2. 再检查题号锚点存在性
+3. 最后检查边界合理性
+
+### 4. reason 字段
+
+- 必须清楚说明发现的问题
+- 必须说明为什么要这样修复
+- 不要含糊其辞
+
+========================================
+典型场景示例
+========================================
+
+**场景1：semantic_group被分裂（high confidence）**
+
+输入chunk：
+```
+Chunk 7: question_ids=["15"], semantic_groups=["g15"], text="15."
+Chunk 8: question_ids=[], semantic_groups=["g15"], text="____"
+```
+
+输出建议：
+```json
+{
+  "chunk_id": "c7",
+  "action": "merge_with_next",
+  "reason": "chunk_id='c7'和'c8'都属于semantic_group='g15'（填空题），题号与答题区不应分离",
+  "confidence": "high"
+}
+```
+
+---
+
+**场景2：chunk无题号但有答题结构（medium confidence）**
+
+输入chunk：
+```
+Chunk 12: question_ids=[], semantic_groups=["g_unknown"], text="____ ____ ____"
+```
+
+输出建议：
+```json
+{
+  "chunk_id": "c12",
+  "action": "assign_question_id",
+  "suggested_question_id": "16",
+  "reason": "chunk包含3条填空横线，根据上下文应为第16题（OCR可能漏检题号）",
+  "confidence": "medium"
+}
+```
+
+---
+
+**场景3：一个chunk包含多道题（high confidence）**
+
+输入chunk：
+```
+Chunk 20: 
+  question_ids=["18", "19"],
+  y_range: [60.0, 75.0],
+  text="18. ____ \n 19. ____"
+```
+
+输出建议：
+```json
+{
+  "chunk_id": "c20",
+  "action": "split_at",
+  "split_y_norm": 67.5,
+  "reason": "chunk包含两道独立题目（18和19），应在两题之间的空隙（约y=67.5）处分割",
+  "confidence": "high"
+}
+```
+
+---
+
+**场景4：结构合理，无需修改**
+
+输入chunk：
+```
+Chunk 5: question_ids=["10"], semantic_groups=["g10"], text="10. A B C D"
+```
+
+输出：
+（不出现在suggestions中，默认no_action）
+
+========================================
+边界情况处理
+========================================
+
+### 1. 多页试卷
+
+- 如果chunk在页边界附近被切断，可能是合理的
+- 不要轻易建议跨页合并
+
+### 2. 大题结构
+
+- 大题材料（non_answer_material）可以独立成chunk
+- 也可以和小题在一起
+- 根据具体情况判断
+
+### 3. 题型标题
+
+- "一、选择题"这种标题通常独立成chunk
+- 不要建议和具体题目合并
+
+### 4. 不确定的情况
+
+- 标记confidence="low"
+- 在reason中说明不确定的原因
+- 让人工最终决定
+
+========================================
+输出要求
+========================================
+
+1. **只输出JSON，不要其他解释性文字**
+2. **JSON必须可被程序解析**
+3. **suggestions中只包含需要修复的chunk**
+4. **没有问题的chunk不要出现**
+5. **suggestions按chunk_id升序排列**
+6. **confidence必须是 high/medium/low 之一**
+
+========================================
+开始处理
+========================================
+
+请根据上述规则审查输入的chunk数据，只输出JSON结果。
+
+如果所有chunk都合理，输出：
+```json
+{
+  "suggestions": [],
+  "summary": {
+    "total_chunks": 25,
+    "issues_found": 0,
+    "note": "所有chunk结构合理，无需修复"
+  }
+}
+```
+

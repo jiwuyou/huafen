@@ -71,6 +71,7 @@ class LLMController:
         print("[9] 启动规则执行器")
         print("[10] 启动可视化器")
         print("[11] 一键启动基础服务")
+        print("[12] 查看可视化结果")
         print("[0] 退出")
         
         return input("\n请选择操作: ").strip()
@@ -339,6 +340,8 @@ class LLMController:
                 self.start_service("qiegecore_visualizer.py", "可视化器")
             elif choice == '11':
                 self.start_all_services()
+            elif choice == '12':
+                self.view_visualizations()
             elif choice == '0':
                 self.clear_screen()
                 print("\n感谢使用 qiegecore 大模型控制面板！\n")
@@ -360,6 +363,83 @@ class LLMController:
                 print(f"✓ 已启动{name}")
         except Exception as e:
             print(f"✗ 启动失败: {e}")
+        self.wait_for_key()
+
+    def view_visualizations(self):
+        self.clear_screen()
+        self.print_header("查看可视化结果")
+        base = Path(__file__).parent / "qiegecore" / "11_visualizations"
+        if not base.exists():
+            print("未找到可视化目录")
+            self.wait_for_key()
+            return
+        stages = [
+            ("阶段A", ["ai_stage_a_before", "ai_stage_a_after", "ai_stage_a_compare"]),
+            ("阶段B", ["ai_stage_b_before", "ai_stage_b_after", "ai_stage_b_compare"]),
+            ("阶段C", ["ai_stage_c_before", "ai_stage_c_after", "ai_stage_c_compare"]),
+        ]
+        files = []
+        for name, subs in stages:
+            print(f"{name}:")
+            for sub in subs:
+                d = base / sub
+                imgs = list(d.glob("*.png"))
+                imgs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+                fn = imgs[0].name if imgs else "(无)"
+                print(f"  {sub}: {fn}")
+                if imgs:
+                    files.append(imgs[0])
+            print()
+        if not files:
+            print("暂无可视化图片")
+            self.wait_for_key()
+            return
+        print("-"*60)
+        print("[1] 打开最新对比图")
+        print("[2] 浏览阶段A目录")
+        print("[3] 浏览阶段B目录")
+        print("[4] 浏览阶段C目录")
+        print("[B] 返回上级菜单")
+        choice = input("\n请选择: ").strip().upper()
+        if choice == 'B':
+            return
+        try:
+            if choice == '1':
+                candidates = []
+                for sub in ["ai_stage_a_compare", "ai_stage_b_compare", "ai_stage_c_compare"]:
+                    d = base / sub
+                    imgs = list(d.glob("*.png"))
+                    imgs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+                    if imgs:
+                        candidates.append(imgs[0])
+                if not candidates:
+                    print("未找到对比图")
+                else:
+                    target = sorted(candidates, key=lambda p: p.stat().st_mtime, reverse=True)[0]
+                    if sys.platform == "win32":
+                        os.startfile(str(target))
+                    else:
+                        subprocess.Popen(["xdg-open", str(target)])
+                    print(f"已打开: {target.name}")
+            elif choice in ['2', '3', '4']:
+                idx = int(choice) - 2
+                sub = ["ai_stage_a_compare", "ai_stage_b_compare", "ai_stage_c_compare"][idx]
+                d = base / sub
+                imgs = list(d.glob("*.png"))
+                imgs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+                if not imgs:
+                    print("该目录暂无图片")
+                else:
+                    target = imgs[0]
+                    if sys.platform == "win32":
+                        os.startfile(str(target))
+                    else:
+                        subprocess.Popen(["xdg-open", str(target)])
+                    print(f"已打开: {target.name}")
+            else:
+                print("无效选择")
+        except Exception as e:
+            print(f"打开失败: {e}")
         self.wait_for_key()
 
     def start_all_services(self):
